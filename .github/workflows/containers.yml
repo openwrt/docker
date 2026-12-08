@@ -101,6 +101,8 @@ jobs:
 
       - name: Set targets
         id: find_targets
+        env:
+          FILE_HOST_INPUT: ${{ inputs.file_host }}
         run: |
           TARGET_FILTER="${{ github.event.inputs.target }}"
 
@@ -177,9 +179,7 @@ jobs:
           echo "version=${VERSION:-SNAPSHOT}" >> "$GITHUB_OUTPUT"
           echo "version_path=${VERSION_PATH:-snapshots}" >> "$GITHUB_OUTPUT"
           echo "run_setup=${RUN_SETUP:-0}" >> "$GITHUB_OUTPUT"
-
-          FILE_HOST=${{ needs.generate_matrix.outputs.file_host }}
-          echo "file_host=${FILE_HOST:-mirror-03.infra.openwrt.org}" >> "$GITHUB_OUTPUT"
+          echo "file_host=${FILE_HOST_INPUT:-$FILE_HOST}" >> "$GITHUB_OUTPUT"
 
   push-imagebuilder-container:
     name: ImageBuilder
