@@ -2,7 +2,7 @@ name: Build and push containers
 run-name: ${{ inputs.ref }} ${{ inputs.target }}
 
 env:
-  FILE_HOST: https://mirror-03.infra.openwrt.org
+  FILE_HOST: https://downloads.cdn.openwrt.org
   # The login user is not the image namespace, e.g. Quay.io robot accounts
   DOCKER_NAMESPACE: ${{ secrets.DOCKER_USER != '' && secrets.DOCKER_TOKEN != '' && (vars.DOCKER_NAMESPACE || github.repository_owner) || '' }}
   QUAY_NAMESPACE: ${{ secrets.QUAY_USER != '' && secrets.QUAY_TOKEN != '' && (vars.QUAY_NAMESPACE || github.repository_owner) || '' }}
