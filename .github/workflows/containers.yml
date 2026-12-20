@@ -39,14 +39,64 @@ jobs:
     if: github.event_name == 'schedule'
     permissions:
       actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
+      - name: Remember existing runs
+        run: |
+          gh run list --repo "$GITHUB_REPOSITORY" --workflow containers.yml \
+            --event workflow_dispatch --limit 100 --json databaseId \
+            --jq '.[].databaseId' | sort > "$RUNNER_TEMP/runs-before"
+
       - name: Trigger a run for each maintained branch
         run: |
           for ref in main openwrt-24.10 openwrt-25.12; do
             gh workflow run containers.yml --repo "$GITHUB_REPOSITORY" -f ref="$ref"
           done
-        env:
-          GH_TOKEN: ${{ github.token }}
+
+      - name: Wait for the triggered runs
+        run: |
+          new_runs="$RUNNER_TEMP/runs-new"
+          touch "$new_runs"
+          for _ in $(seq 1 30); do
+            gh run list --repo "$GITHUB_REPOSITORY" --workflow containers.yml \
+              --event workflow_dispatch --limit 100 --json databaseId \
+              --jq '.[].databaseId' | sort > "$RUNNER_TEMP/runs-after"
+            comm -13 "$RUNNER_TEMP/runs-before" "$RUNNER_TEMP/runs-after" > "$new_runs"
+            if [ "$(wc -l < "$new_runs")" -ge 3 ]; then
+              break
+            fi
+            sleep 10
+          done
+          if [ "$(wc -l < "$new_runs")" -lt 3 ]; then
+            echo "::error::Expected 3 triggered runs, found $(wc -l < "$new_runs")"
+            exit 1
+          fi
+          rc=0
+          while :; do
+            pending=0
+            for id in $(cat "$new_runs"); do
+              status=$(gh run view "$id" --repo "$GITHUB_REPOSITORY" \
+                --json status,conclusion \
+                --jq '.status + " " + (.conclusion // "-")')
+              case "$status" in
+                "completed success")
+                  ;;
+                completed*)
+                  echo "::error::Run $id finished with: $status"
+                  rc=1
+                  ;;
+                *)
+                  pending=1
+                  ;;
+              esac
+            done
+            if [ "$pending" -eq 0 ]; then
+              break
+            fi
+            sleep 60
+          done
+          exit "$rc"
 
   generate_matrix:
     name: Set matrix
